@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Online graph colouring: a laboratory</title>
+<meta name="description" content="Colour a graph one vertex at a time without seeing the rest of it. FirstFit and CBIP against the crown graph and an adaptive adversary, four offline heuristics against an exact solver, and seeded experiments you can rerun.">
+<meta name="theme-color" content="#F4F4F1">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/source-serif.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="src/app.js"></script>
+</head>
+<body>
+<main>
+  <header class="title">
+    <h1>Online graph colouring</h1>
+    <p class="sub">A laboratory</p>
+    <p class="abstract">Vertices arrive one at a time. Each must be given a colour the moment it arrives, different from every neighbour it has so far, and the colour can never change. How many more colours does that cost than hindsight would? Below, two online algorithms meet the graphs designed to break them, four offline algorithms are measured against the true answer, and every experiment reruns from a seed.</p>
+    <p class="byline">By <a href="https://imjimil.github.io/">Jimil Prajapati</a>. Read the <a href="https://imjimil.github.io/work/graph-colouring/">research notes</a> or the <a href="https://github.com/imjimil/graphvisual">source</a>.</p>
+  </header>
+
+  <section aria-labelledby="s1">
+    <h2 id="s1"><span class="sec">1</span> The workbench</h2>
+    <p class="lead">Pick a graph and an arrival order, then reveal it vertex by vertex. Online algorithms colour only what has arrived. Offline algorithms see the whole graph at once, and are here to show what that knowledge is worth. Choose a row to draw its colouring.</p>
+
+    <form class="controls" id="bench-controls" onsubmit="return false">
+      <label>Graph
+        <select name="family">
+          <option value="crown">Crown graph</option>
+          <option value="bipartite">Random, two-sided</option>
+          <option value="gnp">Random, G(n, p)</option>
+          <option value="petersen">Petersen graph</option>
+          <option value="mycielski">Mycielski graphs</option>
+          <option value="cycle">Cycle</option>
+          <option value="grid">Grid</option>
+        </select>
+      </label>
+      <label>Size <output name="sizeOut"></output>
+        <input type="range" name="size" min="3" max="20" value="6">
+      </label>
+      <label>Arrival order
+        <select name="order">
+          <option value="designed">As designed</option>
+          <option value="random">Random</option>
+          <option value="bfs">Breadth first</option>
+          <option value="degree">Largest degree first</option>
+        </select>
+      </label>
+      <label>Seed
+        <span class="seed"><input type="number" name="seed" value="1" min="1" max="99999" inputmode="numeric"><button type="button" class="btn" data-reseed>New</button></span>
+      </label>
+    </form>
+
+    <div class="bench">
+      <figure class="stage">
+        <svg id="bench-svg" viewBox="0 0 640 440" role="img"></svg>
+        <div class="player">
+          <button class="btn" data-restart>Start again</button>
+          <button class="btn primary" data-step>Reveal the next vertex</button>
+          <button class="btn" data-play aria-pressed="false">Play</button>
+          <button class="btn" data-all>Reveal all</button>
+          <span class="progress" id="progress"></span>
+        </div>
+        <p class="status" id="bench-status" role="status"></p>
+        <figcaption id="bench-caption"></figcaption>
+      </figure>
+      <div class="side">
+        <table class="results" aria-describedby="results-note">
+          <thead><tr><th scope="col">Algorithm</th><th scope="col" class="num">Colours</th><th scope="col" class="num">÷ χ</th></tr></thead>
+          <tbody id="results"></tbody>
+        </table>
+        <p class="note" id="results-note">÷ χ is the colours used divided by the fewest possible, the competitive ratio on this graph. Online rows fill in as vertices arrive.</p>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="s2">
+    <h2 id="s2"><span class="sec">2</span> The adversary</h2>
+    <p class="lead">Every online algorithm can be forced to use many colours on a graph that needs two, by an adversary that watches each answer before choosing the next vertex. To force <i>k</i> colours, it forces 1, 2, … <i>k</i>−1 colours on separate trees, picks one vertex from each whose colour differs from those already picked, and reveals a vertex joined to all of them. That vertex has to bring a new colour. The result is a tree on 2<sup><i>k</i>−1</sup> vertices.</p>
+    <form class="controls" id="adv-controls" onsubmit="return false">
+      <fieldset class="seg">
+        <legend>Against</legend>
+        <label><input type="radio" name="player" value="firstfit" checked> FirstFit</label>
+        <label><input type="radio" name="player" value="cbip"> CBIP</label>
+      </fieldset>
+      <label><span>Colours to force, <i>k</i> = <output name="kOut">5</output></span>
+        <input type="range" name="k" min="2" max="8" value="5">
+      </label>
+      <button class="btn primary" type="button" data-build>Build the tree</button>
+    </form>
+    <figure class="stage wide">
+      <svg id="adv-svg" viewBox="0 0 960 360" role="img"></svg>
+      <figcaption id="adv-caption"></figcaption>
+    </figure>
+  </section>
+
+  <section aria-labelledby="s3">
+    <h2 id="s3"><span class="sec">3</span> Experiments</h2>
+    <p class="lead">Worst cases are only half the story. These run in your browser from the seed below; the same seed always gives the same numbers.</p>
+    <form class="controls" id="exp-controls" onsubmit="return false">
+      <label>Seed <input type="number" name="seed" value="2026" min="1" max="99999" inputmode="numeric"></label>
+      <label>Trials per point <select name="trials"><option>50</option><option selected>200</option><option>500</option></select></label>
+      <button class="btn primary" type="button" data-run>Run again</button>
+      <span class="progress" id="exp-progress" role="status"></span>
+    </form>
+
+    <figure class="chart">
+      <figcaption><b>Figure 1.</b> Mean colours used on random two-sided graphs (average degree 3) revealed in random order. Both need two colours.</figcaption>
+      <svg id="fig1" viewBox="0 0 720 320" role="img"></svg>
+    </figure>
+    <figure class="chart">
+      <figcaption><b>Figure 2.</b> Mean colours above the true chromatic number on random graphs G(<i>n</i>, ½), for four offline algorithms and FirstFit in random order. Lower is better; 0 is perfect.</figcaption>
+      <svg id="fig2" viewBox="0 0 720 320" role="img"></svg>
+    </figure>
+    <div class="reading" id="exp-reading"></div>
+  </section>
+
+  <section aria-labelledby="s4" class="refs">
+    <h2 id="s4"><span class="sec">4</span> Algorithms and sources</h2>
+    <dl>
+      <dt>FirstFit</dt><dd>Online. The smallest colour no earlier neighbour has. On trees it never needs more than log₂ <i>n</i> + 1 colours, but on two-sided graphs it can be forced to <i>n</i>/2.</dd>
+      <dt>CBIP</dt><dd>Online, for two-sided graphs. The smallest colour not used on the other side of the vertex’s component. Never more than 2 log₂ <i>n</i> colours: L. Lovász, M. Saks and W. T. Trotter, “An on-line graph coloring algorithm with sublinear performance ratio”, <i>Discrete Mathematics</i> 75 (1989).</dd>
+      <dt>DSatur</dt><dd>Offline. Colour next the vertex whose neighbours use the most distinct colours. Exact on two-sided graphs. D. Brélaz, “New methods to color the vertices of a graph”, <i>Communications of the ACM</i> 22 (1979).</dd>
+      <dt>RLF</dt><dd>Offline. Build one colour class at a time, each as large as possible. F. T. Leighton, “A graph coloring algorithm for large scheduling problems”, <i>Journal of Research of the NBS</i> 84 (1979).</dd>
+      <dt>Smallest-last</dt><dd>Offline. Colour in the reverse of a smallest-degree-first peeling; at most degeneracy + 1 colours. D. W. Matula and L. L. Beck, <i>Journal of the ACM</i> 30 (1983).</dd>
+      <dt>Welsh–Powell</dt><dd>Offline. Greedy, largest degree first. D. J. A. Welsh and M. B. Powell, <i>The Computer Journal</i> 10 (1967).</dd>
+      <dt>Exact</dt><dd>Branch and bound over DSatur’s choices, bounded below by a greedy clique. It gives up after 300,000 search steps and reports the bounds it proved.</dd>
+      <dt>Lower bound</dt><dd>The adversary of section 2 follows A. Gyárfás and J. Lehel, “On-line and first fit colorings of graphs”, <i>Journal of Graph Theory</i> 12 (1988). For the crown graph and the competitive ratio, see Y. Li, V. V. Narayan and D. Pankratov, “Online coloring and a new type of adversary for online graph problems”, <i>Algorithmica</i> 84 (2022).</dd>
+    </dl>
+  </section>
+
+  <footer class="foot">
+    <p>Begun as a course project at Concordia University in 2023 and rebuilt in 2026. Plain JavaScript and SVG, no dependencies; the algorithms are tested in <code>test/colour.test.js</code>.</p>
+  </footer>
+</main>
+</body>
+</html>
